@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor com Desfazer Inteligente</title>
+  <style>
+    /* Cores do tema claro (padrão) e do escuro */
+    :root {
+      --fundo: #e5e5e5; --texto: #171717; --cartao: #ffffff; --suave: #737373;
+      --borda: #d4d4d4; --campo: #f5f5f5; --titulo: #404040;
+      --item-borda: #a3a3a3; --item-fundo: #f5f5f5;
+      --topo-borda: #171717; --topo-fundo: #d4d4d4;
+      --botao: #262626; --botao2: #737373;
+    }
+    body[data-tema="escuro"] {
+      --fundo: #0a0a0a; --texto: #e5e5e5; --cartao: #171717; --suave: #a3a3a3;
+      --borda: #333333; --campo: #0f0f0f; --titulo: #d4d4d4;
+      --item-borda: #404040; --item-fundo: #1f1f1f;
+      --topo-borda: #a3a3a3; --topo-fundo: #333333;
+      --botao: #404040; --botao2: #262626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Segoe UI, Arial, sans-serif;
+      background: var(--fundo);
+      color: var(--texto);
+      margin: 0;
+      padding: 24px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .topo-pagina { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .sub { color: var(--suave); margin: 0 0 20px; }
+    .grade { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .grade { grid-template-columns: 1fr; } }
+    .cartao {
+      background: var(--cartao);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+    }
+    h2 { font-size: 15px; margin: 0 0 10px; color: var(--titulo); }
+    textarea {
+      width: 100%;
+      height: 130px;
+      padding: 10px;
+      border: 1px solid var(--borda);
+      border-radius: 6px;
+      font: inherit;
+      resize: vertical;
+      background: var(--campo);
+      color: var(--texto);
+    }
+    .botoes { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 14px;
+      font: inherit;
+      cursor: pointer;
+      background: var(--botao);
+      color: #fff;
+    }
+    button.secundario { background: var(--botao2); }
+    button.desfazer { background: #dc2626; }
+    /* botão só com ícone (tema) */
+    button.icone {
+      width: 40px; height: 40px; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--cartao); color: var(--texto);
+      border: 1px solid var(--borda);
+    }
+    button.icone svg { width: 20px; height: 20px; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .texto-atual {
+      min-height: 60px;
+      padding: 10px;
+      background: var(--campo);
+      border: 1px dashed var(--borda);
+      border-radius: 6px;
+      white-space: pre-wrap;
+    }
+    .aviso {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--campo);
+      border: 1px solid var(--borda);
+      color: var(--texto);
+      display: none;
+      white-space: pre-line;
+    }
+    .aviso.ia { background: var(--topo-fundo); }
+    /* a pilha, com o topo em cima */
+    .pilha { display: flex; flex-direction: column; gap: 6px; }
+    .item {
+      padding: 8px 10px;
+      border: 1px solid var(--item-borda);
+      background: var(--item-fundo);
+      border-radius: 6px;
+      font-size: 13px;
+      word-break: break-word;
+    }
+    .item.topo { border-color: var(--topo-borda); background: var(--topo-fundo); font-weight: 600; }
+    .vazia { color: var(--suave); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topo-pagina">
+      <h1>Editor com Desfazer Inteligente</h1>
+      <button id="btnTema" class="icone" title="Alternar tema" aria-label="Alternar tema"></button>
+    </div>
+    <p class="sub">Cada alteração empilha a versão anterior. Ao desfazer, a IA explica o que mudou.</p>
+
+    <div class="grade">
+      <div class="cartao">
+        <h2>Editor</h2>
+        <textarea id="entrada" placeholder="Digite o texto aqui..."></textarea>
+        <div class="botoes">
+          <button id="btnEscrever">Escrever (substitui tudo)</button>
+          <button id="btnAcrescentar" class="secundario">Acrescentar ao final</button>
+          <button id="btnDesfazer" class="desfazer">Desfazer</button>
+        </div>
+        <div id="aviso" class="aviso"></div>
+
+        <h2 style="margin-top:18px">Texto atual</h2>
+        <div id="textoAtual" class="texto-atual"></div>
+      </div>
+
+      <div class="cartao">
+        <h2>Pilha de versões (<span id="qtd">0</span>)</h2>
+        <div id="pilha" class="pilha"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const entrada = document.getElementById("entrada");
+    const aviso = document.getElementById("aviso");
+    const botoes = document.querySelectorAll("button");
+
+    // Mostra uma mensagem abaixo dos botões (verde = resposta da IA)
+    function mostrarAviso(mensagem, daIA) {
+      aviso.textContent = mensagem;
+      aviso.className = "aviso" + (daIA ? " ia" : "");
+      aviso.style.display = "block";
+    }
+
+    // Atualiza a tela com o estado que veio do servidor
+    function atualizarTela(estado) {
+      document.getElementById("textoAtual").textContent = estado.texto || "(vazio)";
+      document.getElementById("qtd").textContent = estado.versoes.length;
+
+      const pilha = document.getElementById("pilha");
+      pilha.innerHTML = "";
+      if (estado.versoes.length === 0) {
+        pilha.innerHTML = '<span class="vazia">Pilha vazia</span>';
+      }
+      estado.versoes.forEach((versao, i) => {
+        const div = document.createElement("div");
+        div.className = "item" + (i === 0 ? " topo" : "");
+        div.textContent = (i === 0 ? "TOPO: " : "") + (versao || "(texto vazio)");
+        pilha.appendChild(div);
+      });
+    }
+
+    // Envia uma ação para o servidor Python e atualiza a tela
+    async function enviar(rota, corpo) {
+      botoes.forEach(b => b.disabled = true);
+      try {
+        const resposta = await fetch(rota, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corpo || {})
+        });
+        return await resposta.json();
+      } catch (erro) {
+        // Acontece quando o servidor Python não está rodando.
+        // Para resolver: rode "python servidor.py" e abra http://localhost:8000
+        mostrarAviso("Não foi possível concluir a ação. Tente novamente.", false);
+        return null;
+      } finally {
+        botoes.forEach(b => b.disabled = false);
+      }
+    }
+
+    // Coloca um texto entre aspas para usar nas explicações
+    function citar(texto) {
+      return texto ? '"' + texto + '"' : "(texto vazio)";
+    }
+
+    document.getElementById("btnEscrever").onclick = async () => {
+      const estado = await enviar("/escrever", { texto: entrada.value });
+      if (!estado) return;
+      atualizarTela(estado);
+      mostrarAviso("Você substituiu o texto.\n" +
+        "A versão anterior, " + citar(estado.versoes[0]) + ", foi guardada no topo da pilha (push).", false);
+    };
+
+    document.getElementById("btnAcrescentar").onclick = async () => {
+      const estado = await enviar("/acrescentar", { texto: entrada.value });
+      if (!estado) return;
+      atualizarTela(estado);
+      mostrarAviso("Você acrescentou um trecho ao final do texto.\n" +
+        "A versão anterior, " + citar(estado.versoes[0]) + ", foi guardada no topo da pilha (push).", false);
+    };
+
+    document.getElementById("btnDesfazer").onclick = async () => {
+      mostrarAviso("Consultando a IA...", false);
+      const estado = await enviar("/desfazer");
+      if (!estado) return;
+      atualizarTela(estado);
+      if (estado.resumo === null) {
+        mostrarAviso("Não há nada para desfazer, porque a pilha está vazia.", false);
+      } else {
+        mostrarAviso("Ação desfeita: " + estado.resumo + "\n" +
+          "A versão do topo saiu da pilha (pop) e voltou a ser o texto atual: " + citar(estado.texto) + ".", true);
+      }
+    };
+
+    // Ao abrir a página, carrega o estado atual.
+    // Se falhar, é porque o servidor não está rodando:
+    // rode "python servidor.py" e abra http://localhost:8000
+    fetch("/estado").then(r => r.json()).then(atualizarTela).catch(() => {
+      mostrarAviso("Não foi possível carregar o editor.", false);
+    });
+  </script>
+
+  <!-- ============================================================
+       TEMA CLARO E ESCURO (seção separada)
+       Lógica: JavaScript puro, sem biblioteca. Cores: variáveis CSS no <style>.
+       Ícones SVG baseados em:
+         - sol: Lucide (https://lucide.dev), licença ISC
+         - lua: Feather Icons (https://feathericons.com), licença MIT
+       ============================================================ -->
+  <script>
+    // Alterna entre tema claro e escuro e lembra a escolha
+    const btnTema = document.getElementById("btnTema");
+
+    // Ícones (SVG): sol aparece no modo escuro, lua no modo claro
+    const ICONE_SOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+    const ICONE_LUA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+
+    function aplicarTema(tema) {
+      document.body.dataset.tema = tema;
+      btnTema.innerHTML = tema === "escuro" ? ICONE_SOL : ICONE_LUA;
+      localStorage.setItem("tema", tema);
+    }
+
+    btnTema.onclick = () => {
+      aplicarTema(document.body.dataset.tema === "escuro" ? "claro" : "escuro");
+    };
+
+    // Começa com o tema salvo ou, se não houver, o do sistema do usuário
+    const sistemaEscuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    aplicarTema(localStorage.getItem("tema") || (sistemaEscuro ? "escuro" : "claro"));
+  </script>
+</body>
+</html>
