@@ -7,12 +7,11 @@
 #   - Ao desfazer, tiramos a versão anterior da pilha (pop) e pedimos à IA
 #     um resumo do que mudou entre a versão desfeita e a recuperada.
 
-from pilha import Pilha
-from ia import resumir_mudanca
-
+from pilha import Pilha # Inportação da estrutura de dados Pilha.
+from ia import resumir_mudanca # Inportação a função responsável por utilizar a IA.
 
 class Editor:
-    def __init__(self):
+    def __init__(self): # O método construtor da classe.
         self.texto = ""          # texto atual
         self.historico = Pilha() # versões anteriores do texto
 
@@ -50,7 +49,7 @@ def mostrar_menu():
 def main():
     editor = Editor()
 
-    while True:
+    while True: # Laço de repetição
         mostrar_menu()
         opcao = input("Escolha: ").strip()
 
