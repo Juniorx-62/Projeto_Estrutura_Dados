@@ -1,7 +1,7 @@
 # ia.py
 # Comunicação com o Ollama (IA local) usando a biblioteca oficial.
 
-import ollama
+import ollama # Biblioteca da Ollama
 
 MODELO = "phi3"  # modelo leve que está instalado no Ollama
 
