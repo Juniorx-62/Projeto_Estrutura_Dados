@@ -1,7 +1,7 @@
 # pilha.py
 # Implementação de uma Pilha (Stack), com nós e ponteiros.
 
-class No:
+class No: # Cria cada elemento da pilha.
     """Um nó da pilha: guarda um valor e aponta para o nó de baixo."""
 
     def __init__(self, valor):
@@ -9,7 +9,7 @@ class No:
         self.abaixo = None  # ponteiro para o próximo nó (o que está embaixo)
 
 
-class Pilha:
+class Pilha: # Implementa a estrutura de dados do tipo Pilha.
     """Pilha LIFO (o último a entrar é o primeiro a sair)."""
 
     def __init__(self):
